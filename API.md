@@ -7,7 +7,6 @@
     -  [`destroy`](#babashka.process/destroy) - Destroys the process and returns the input arg.
     -  [`destroy-tree`](#babashka.process/destroy-tree) - Same as <code>destroy</code> but also destroys all descendants.
     -  [`exec`](#babashka.process/exec) - Replaces the current process image with the process image specified by the given path invoked with the given args.
-    -  [`null-file`](#babashka.process/null-file)
     -  [`parse-args`](#babashka.process/parse-args) - Parses arguments to <code>process</code> to map with: * <code>:prev</code>: a (previous) process whose output is piped into the current process * <code>:cmd</code>: a vector of command line argument strings * <code>:opts</code>: options map Note that this function bridges the legacy <code>[cmds ?opts]</code> syntax to the newer recommended syntax <code>[?opts & args]</code> and therefore looks unnecessarily complex.
     -  [`pb`](#babashka.process/pb) - Returns a process builder (as record).
     -  [`pid`](#babashka.process/pid) - Returns the OS process id of <code>proc</code>, a process map returned by <code>process</code> or <code>process*</code>.
@@ -106,12 +105,6 @@ Replaces the current process image with the process image specified
   - `:arg0`: override first argument (the executable). No-op on Windows.
   - `:cmd`, `:env`,`:extra-env`, `:escape`,`:pre-start-fn` : see [`process`](#babashka.process/process).
 <p><sub><a href="https://github.com/babashka/process/blob/master/src/babashka/process.cljc#L610-L648">Source</a></sub></p>
-
-## <a name="babashka.process/null-file">`null-file`</a><a name="babashka.process/null-file"></a>
-
-
-
-<p><sub><a href="https://github.com/babashka/process/blob/master/src/babashka/process.cljc#L222-L225">Source</a></sub></p>
 
 ## <a name="babashka.process/parse-args">`parse-args`</a><a name="babashka.process/parse-args"></a>
 ``` clojure

@@ -219,7 +219,7 @@
    :escape default-escape
    :program-resolver default-program-resolver})
 
-(def ^java.io.File null-file
+(def ^:no-doc null-file
   (delay (io/file (if windows?
                     "NUL"
                     "/dev/null"))))
