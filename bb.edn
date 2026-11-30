@@ -1,13 +1,16 @@
-{:paths ["script"]
+{:paths ["script" "bb"]
  :deps {io.github.borkdude/quickdoc
         #_{:local/root "../../quickdoc"}
         {:git/url "https://github.com/borkdude/quickdoc"
          :git/sha "32e726cd6d785d00e49d4e614a05f7436d3831c0"}
-        org.clj-commons/digest {:mvn/version "1.4.100"}}
+        org.clj-commons/digest {:mvn/version "1.4.100"}
+        io.github.babashka/deps-deploy {:mvn/version "0.0.1"}}
 
  :tasks
  {:requires ([babashka.cli :as cli]
-             [babashka.fs :as fs])
+             [babashka.fs :as fs]
+             [clojure.string :as str]
+             [utils])
   :init (do
           (def shell-opts {:extra-env
                            {(if (fs/windows?) "Path" "PATH")
@@ -109,6 +112,24 @@
                         (apply clojure
                                shell-opts
                                (str "-M:test" alias) "--namespace" "babashka.process-test" args))))}
+
+  bump-release {:doc "Bump release counter and turn the Unreleased changelog header into the new version"
+                :task (let [changelog (slurp "CHANGELOG.md")]
+                        (when-not (str/includes? changelog "## Unreleased")
+                          (throw (ex-info "CHANGELOG.md needs a ## Unreleased header" {})))
+                        (utils/bump-version)
+                        (let [new-version (utils/format-version)]
+                          (spit "CHANGELOG.md" (str/replace-first changelog
+                                                                 "## Unreleased"
+                                                                 (format "## %s (%s)" new-version (java.time.LocalDate/now))))
+                          (shell "git add version.edn CHANGELOG.md")
+                          (shell "git commit -m" (str "v" new-version))
+                          (shell "git tag" (str "v" new-version))
+                          (shell "git push --tags")))}
+
+  publish {:doc "Publish to Clojars, then push. Pass --bump to run bump-release first"
+           :extra-paths ["."]
+           :exec-fn tasks/publish}
 
   ;; hidden CI support tasks
   -ci-install-jdk {:doc "Helper to download and install jdk under ~/tools on circleci"
