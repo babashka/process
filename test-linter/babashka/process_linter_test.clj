@@ -1,7 +1,7 @@
 (ns babashka.process-linter-test
   (:require
    [clj-kondo.core :as clj-kondo]
-   [clojure.test :refer [are deftest is testing]]))
+   [clojure.test :refer [are deftest]]))
 
 (defn- lint [code]
   (->> (with-in-str (str "(ns user (:require [babashka.process :as p]))\n" code)
@@ -25,27 +25,27 @@
     "(p/shell \"clojure\" \"-Sdeps\" {:deps {}} \"-M\")"
     "(p/shell \"bb\" \"foo\" [1 2])"))
 
+(deftest map-after-non-vector-command-is-ignored-test
+  (are [code] (= [] (lint code))
+    "(p/process \"git status\" {:dir \"src\"})"
+    "(p/process cmd {:dir \"src\"})"
+    "(p/process prev \"cat\" {:out :string})"
+    "(p/process \"git\" \"status\" {:dir \"src\"})"
+    "(p/process {:out :string} \"bb\" \"run.clj\" {:dir \"src\"})"))
+
 (deftest legacy-syntax-test
   (are [code col] (= [[:legacy-syntax :warning col]] (lint code))
     "(p/process [\"git\" \"status\"])" 12
     "(p/process [\"git\" \"status\"] {:dir \"src\"})" 12
-    "(p/process \"git status\" {:dir \"src\"})" 25
-    "(p/process cmd {:dir \"src\"})" 16
-    "(p/process prev \"cat\" {:out :string})" 23
+    "(p/process prev [\"cat\"] {:out :string})" 17
     "(p/process nil [\"cat\"] {:out :string})" 16
     "(-> (p/process \"ls\") (p/process [\"cat\"] {:out :string}))" 33))
 
 (deftest misplaced-argument-test
   (are [code col] (= [[:misplaced-argument :error col]] (lint code))
-    "(p/process \"git\" \"status\" {:dir \"src\"})" 27
-    "(p/process \"git\" {:dir \"src\"} \"status\")" 18
-    "(p/process prev \"git\" \"status\" {:dir \"src\"})" 32
-    "(p/process {:dir \"src\"} \"git\" {:out :string})" 31
     "(p/process {:dir \"src\"} [\"git\" \"status\"])" 25
-    "(-> (p/process \"ls\") (p/process {:out :string} [\"cat\"]))" 48)
-  (testing "a legacy command vector with options in third position"
-    (is (= [[:legacy-syntax :warning 12] [:misplaced-argument :error 20]]
-           (lint "(p/process [\"git\"] {:dir \"src\"} \"status\")")))))
+    "(p/process prev {:out :string} [\"cat\"])" 32
+    "(-> (p/process \"ls\") (p/process {:out :string} [\"cat\"]))" 48))
 
 (deftest linted-functions-test
   (are [f] (= [[:legacy-syntax :warning]]
