@@ -465,6 +465,24 @@
        (is (= ::timeout (deref (process [bb u/wd ":sleep" "500"]) 250 ::timeout)))
        (is (= 0 (:exit (deref (process [bb u/wd]) 250 nil)))))))
 
+(deftest process-captured-output-after-exit-test
+  (when-let [bb (u/find-bb)]
+    (doseq [k [:out :err]]
+      (testing (str k " receives late output of a child when the process exits between two reads")
+        (let [proc (promise)
+              captured (java.io.ByteArrayOutputStream.)
+              out (proxy [java.io.OutputStream] []
+                    (write [b off len]
+                      (.waitFor ^java.lang.Process (:proc @proc))
+                      (Thread/sleep 200)
+                      (.write captured ^bytes b (int off) (int len))))]
+          (deliver proc (process {k out} bb "-e"
+                                 (format "(binding [*out* %s] (println :ready)) (apply babashka.process/process {%s :inherit} *command-line-args*) nil"
+                                         (if (= :out k) "*out*" "*err*") k)
+                                 bb u/wd ":sleep" "1000" k "late"))
+          (is (= 0 (:exit @@proc)))
+          (is (= (u/ols ":ready\nlate\n") (str captured))))))))
+
 (deftest shell-test
   (when-let [bb (u/find-bb)]
     (is (str/includes? (:out (p/shell {:out :string} (format "%s %s :out hello" bb u/wd))) "hello"))

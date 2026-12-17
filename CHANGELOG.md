@@ -3,6 +3,10 @@
 [Babashka process](https://github.com/babashka/process)
 Clojure library for shelling out / spawning sub-processes
 
+## Unreleased
+
+- Captured `:out` and `:err` no longer lose output of a surviving child when the process exits between two reads
+
 ## 0.6.26 (2026-11-30)
 
 - [#188](https://github.com/babashka/process/issues/188): add `pid` ([@markokocic](https://github.com/markokocic))

@@ -357,7 +357,9 @@
                           :bytes [(java.io.ByteArrayOutputStream.)
                                   #(.toByteArray ^java.io.ByteArrayOutputStream %)])
                         [out identity])]
-    (io/copy in out :encoding encoding)
+    ;; the JDK closes the stream on process exit unless its monitor is held
+    (locking in
+      (io/copy in out :encoding encoding))
     (post-fn out)))
 
 (defn process*
