@@ -350,7 +350,7 @@ Running head -1 CHANGELOG.md
 ``` clojure
 user=> (def config {:output {:format :edn}})
 #'user/config
-user=> (-> (sh ["clj-kondo" "--lint" "src"]) :out slurp edn/read-string)
+user=> (-> (sh "clj-kondo" "--lint" "src" "--config" config) :out edn/read-string)
 {:findings [], :summary {:error 0, :warning 0, :info 0, :type :summary, :duration 34}}
 ```
 

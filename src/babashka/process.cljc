@@ -442,9 +442,9 @@
       res)))
 
 (defn process
-  "Creates a child process. Takes a command (vector of strings or
-  objects that will be turned into strings) and optionally a map of
-  options.
+  "Creates a child process. Takes an optional map of options, followed by
+  the command as separate arguments. Arguments are turned into strings and
+  the first one is tokenized.
 
   Returns: a record with:
    - `:proc`: an instance of `java.lang.Process`
