@@ -8,6 +8,10 @@
   (reg! node :babashka.process/legacy-syntax
         "Legacy syntax: pass options first and the command as separate strings."))
 
+(defn- reg-vector! [node]
+  (reg! node :babashka.process/legacy-syntax
+        "Pass the command as separate strings, not as a vector."))
+
 (defn- reg-misplaced! [node]
   (reg! node :babashka.process/misplaced-argument
         "Command vector is converted to a string. Pass the command as separate strings."))
@@ -25,6 +29,6 @@
       (vector-arg? a) (reg-legacy! a)
       (map-arg? a) (when (vector-arg? b) (reg-misplaced! b))
       (or (api/string-node? a) (api/keyword-node? a)) nil
-      (vector-arg? b) (reg-legacy! b)
+      (vector-arg? b) (reg-vector! b)
       (and (map-arg? b) (vector-arg? c)) (reg-misplaced! c))
     nil))
