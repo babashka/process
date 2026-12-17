@@ -463,7 +463,19 @@
    (deftest process-deref-timeout-test
      (when-let [bb (u/find-bb)]
        (is (= ::timeout (deref (process [bb u/wd ":sleep" "500"]) 250 ::timeout)))
-       (is (= 0 (:exit (deref (process [bb u/wd]) 250 nil)))))))
+       (is (= 0 (:exit (deref (process [bb u/wd]) 250 nil))))
+       (doseq [k [:out :err]]
+         (testing (str "timeout applies to " k " :string while a child of the exited process keeps the stream open")
+           (let [proc (process {k :string} bb "-e"
+                               (format "(apply babashka.process/process {%s :inherit} *command-line-args*) nil" k)
+                               bb u/wd ":sleep" "2000" k "late")
+                 _ (.waitFor ^java.lang.Process (:proc proc))
+                 start (System/nanoTime)]
+             (is (= ::timeout (deref proc 100 ::timeout)))
+             (is (< (quot (- (System/nanoTime) start) 1000000) 1000))
+             (testing "a later deref returns the complete output"
+               (is (= {:exit 0 k (u/ols "late\n")}
+                      (select-keys @proc [:exit k]))))))))))
 
 (deftest shell-test
   (when-let [bb (u/find-bb)]
