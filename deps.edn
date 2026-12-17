@@ -3,6 +3,11 @@
  :aliases {:test {:extra-paths ["test"]
                   :extra-deps {io.github.cognitect-labs/test-runner {:git/tag "v0.5.1" :git/sha "dfb30dd"}}
                   :main-opts ["-m" "cognitect.test-runner"]}
+           :test-linter {:extra-paths ["test-linter"]
+                         :extra-deps {io.github.cognitect-labs/test-runner {:git/tag "v0.5.1" :git/sha "dfb30dd"}
+                                      org.clojure/clojure {:mvn/version "1.11.3"}
+                                      clj-kondo/clj-kondo {:mvn/version "2026.08.04"}}
+                         :main-opts ["-m" "cognitect.test-runner" "-d" "test-linter"]}
            :clj-1.9 {:extra-deps {org.clojure/clojure {:mvn/version "1.9.0"}}}
            :clj-1.10 {:extra-deps {org.clojure/clojure {:mvn/version "1.10.3"}}}
            :clj-1.11 {:extra-deps {org.clojure/clojure {:mvn/version "1.11.3"}}}

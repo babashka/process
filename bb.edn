@@ -113,6 +113,9 @@
                                shell-opts
                                (str "-M:test" alias) "--namespace" "babashka.process-test" args))))}
 
+  test:linter {:doc "Run clj-kondo hook tests on the JVM"
+               :task (clojure "-M:test-linter")}
+
   bump-release {:doc "Bump release counter and turn the Unreleased changelog header into the new version"
                 :task (let [changelog (slurp "CHANGELOG.md")]
                         (when-not (str/includes? changelog "## Unreleased")

@@ -28,7 +28,7 @@ but is also intended as a JVM library.
 
 ### Syntax
 
-The functions `shell`, `process` and `exec` take an optional map followed by one or more strings:
+The functions `shell`, `process`, `sh`, `pb` and `exec` take an optional map followed by one or more strings:
 
 ``` clojure
 (require '[babashka.process :refer [shell process exec]])
@@ -40,9 +40,23 @@ The functions `shell`, `process` and `exec` take an optional map followed by one
 (exec {:extra-env {"FOO" "BAR"}} "bash")
 ```
 
-Previous versions of babashka process supported the `(process ["prog" "arg"]
-{})` syntax. This syntax is no longer recommended, but is still supported to not
+Use `apply` if the command is in a collection:
+
+``` clojure
+(def cmd ["ls" "-la"])
+(apply shell {:dir "target"} cmd)
+```
+
+The `(process ["prog" "arg"] {})` syntax is deprecated. It still works to not
 break existing programs.
+
+This library exports a [clj-kondo](https://github.com/clj-kondo/clj-kondo)
+config that warns about the deprecated syntax. Disable the warning in
+`.clj-kondo/config.edn`:
+
+``` clojure
+{:linters {:babashka.process/legacy-syntax {:level :off}}}
+```
 
 ### shell
 
@@ -461,7 +475,7 @@ before you would see any output due to buffering.
 
 (-> (process "tail" "-f" "log.txt")
     (process "cat")
-    (process {:out :inherit} "grep "5"))
+    (process {:out :inherit} "grep" "5"))
 ```
 
 The solution then it to use `pipeline` + `pb`:

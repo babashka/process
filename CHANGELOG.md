@@ -6,6 +6,7 @@ Clojure library for shelling out / spawning sub-processes
 ## Unreleased
 
 - [#197](https://github.com/babashka/process/issues/197): the `deref` timeout now also applies to captured `:out` and `:err`
+- Add clj-kondo hooks that report a command vector in `process`, `shell`, `sh`, `pb` and `exec`
 
 ## 0.6.26 (2026-11-30)
 

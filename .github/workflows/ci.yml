@@ -50,6 +50,10 @@ jobs:
       run: |
         bb test:jvm :clj-all
 
+    - name: Run linter tests
+      run: |
+        bb test:linter
+
   test-native:
     strategy:
       fail-fast: false
