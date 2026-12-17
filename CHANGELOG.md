@@ -3,7 +3,7 @@
 [Babashka process](https://github.com/babashka/process)
 Clojure library for shelling out / spawning sub-processes
 
-## Unreleased
+## 0.6.27 (2026-12-17)
 
 - [#197](https://github.com/babashka/process/issues/197): the `deref` timeout now also applies to captured `:out` and `:err`
 - Add clj-kondo hooks that report a command vector in `process`, `shell`, `sh`, `pb` and `exec`
