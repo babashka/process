@@ -3,13 +3,15 @@
    [clj-kondo.core :as clj-kondo]
    [clojure.test :refer [are deftest]]))
 
-(defn- lint [code]
+(defn- findings [code]
   (->> (with-in-str (str "(ns user (:require [babashka.process :as p]))\n" code)
          (clj-kondo/run! {:lint ["-"] :cache false}))
        :findings
        (filter #(= "babashka.process" (namespace (:type %))))
-       (sort-by (juxt :row :col))
-       (mapv (juxt (comp keyword name :type) :level :col))))
+       (sort-by (juxt :row :col))))
+
+(defn- lint [code]
+  (mapv (juxt (comp keyword name :type) :level :col) (findings code)))
 
 (deftest recommended-syntax-test
   (are [code] (= [] (lint code))
@@ -40,6 +42,13 @@
     "(p/process prev [\"cat\"] {:out :string})" 17
     "(p/process nil [\"cat\"] {:out :string})" 16
     "(-> (p/process \"ls\") (p/process [\"cat\"] {:out :string}))" 33))
+
+(deftest vector-after-non-literal-argument-test
+  (are [code] (= ["Pass the command as separate strings, not as a vector."]
+                 (map :message (findings code)))
+    "(p/process opts [\"git\" \"status\"])"
+    "(p/process prev [\"cat\"])"
+    "(-> (p/process \"ls\") (p/process [\"cat\"]))"))
 
 (deftest misplaced-argument-test
   (are [code col] (= [[:misplaced-argument :error col]] (lint code))

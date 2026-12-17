@@ -51,8 +51,13 @@ The `(process ["prog" "arg"] {})` syntax is deprecated. It still works to not
 break existing programs.
 
 This library exports a [clj-kondo](https://github.com/clj-kondo/clj-kondo)
-config that warns about the deprecated syntax. Disable the warning in
-`.clj-kondo/config.edn`:
+config that warns about the deprecated syntax. Import the config with:
+
+``` shell
+clj-kondo --lint "$(clojure -Spath)" --dependencies --copy-configs
+```
+
+Disable the warning in `.clj-kondo/config.edn`:
 
 ``` clojure
 {:linters {:babashka.process/legacy-syntax {:level :off}}}
