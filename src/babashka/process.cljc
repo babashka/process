@@ -127,9 +127,16 @@
   #?@(:bb []
       :clj [clojure.lang.IBlockingDeref
             (deref [this timeout-ms timeout-value]
-                   (if (.waitFor proc timeout-ms java.util.concurrent.TimeUnit/MILLISECONDS)
-                     @this
-                     timeout-value))]))
+                   (let [start (System/nanoTime)
+                         done? (fn [x]
+                                 (or (not (future? x))
+                                     (let [elapsed-ms (quot (- (System/nanoTime) start) 1000000)]
+                                       (not= ::timeout (deref x (- timeout-ms elapsed-ms) ::timeout)))))]
+                     (if (and (.waitFor proc timeout-ms java.util.concurrent.TimeUnit/MILLISECONDS)
+                              (done? out)
+                              (done? err))
+                       @this
+                       timeout-value)))]))
 
 (defmethod print-method Process [proc ^java.io.Writer w]
   (.write w (pr-str (into {} proc))))
@@ -458,6 +465,8 @@
   The returned record can be passed to `deref`. Doing so will cause the current
   thread to block until the process is finished and will populate `:exit` with
   the exit code.
+  With a timeout, `deref` returns the timeout value if the process has not exited
+  or captured `:out` or `:err` is not complete in time.
 
   Supported options:
    - `:cmd`: a vector of strings. A single string can be tokenized into a vector of strings with `tokenize`.
