@@ -1,2 +1,4 @@
 {:cljc {:features [:clj]}
+ :config-paths ["../resources/clj-kondo.exports/babashka/process"]
+ :config-in-ns {babashka.process-test {:linters {:babashka.process/legacy-syntax {:level :off}}}}
  :hooks {:analyze-call {babashka.process/$ hooks.dollar/$}}}

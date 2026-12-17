@@ -1,0 +1,64 @@
+(ns babashka.process
+  (:require [clj-kondo.hooks-api :as api]))
+
+(def ^:private option-keys
+  #{:arg0 :cmd :continue :dir :env :err :err-enc :err-file :escape :exit-fn
+    :extra-env :in :in-enc :inherit :out :out-enc :out-file :pre-start-fn
+    :prev :program-resolver :shutdown})
+
+(defn- map-keys [node]
+  (map api/sexpr (take-nth 2 (:children node))))
+
+(defn- options-node? [node]
+  (and (api/map-node? node)
+       (some option-keys (map-keys node))))
+
+(defn- maybe-process? [node]
+  (not (or (api/map-node? node)
+           (api/vector-node? node)
+           (api/string-node? node)
+           (api/keyword-node? node))))
+
+(defn- legacy-node
+  "Returns the first node that uses the legacy syntax, or nil if there is none."
+  [[a b c :as args]]
+  (let [n (count args)
+        prev? (maybe-process? a)]
+    (cond
+      (api/map-node? a) nil
+      (api/vector-node? a) a
+      (and b prev? (api/vector-node? b)) b
+      (and (= 2 n) (api/map-node? b) (not-any? #{:cmd} (map-keys b))) b
+      (and (= 3 n) prev? (not (api/map-node? b)) (api/map-node? c)) c)))
+
+(defn- misplaced-nodes
+  "Returns the option maps and command vectors that are converted to strings."
+  [[a b :as args]]
+  (let [n (count args)
+        prev? (maybe-process? a)
+        opts-idx (cond (api/map-node? a) 0
+                       (and b prev? (api/map-node? b)) 1)
+        trailing-opts? (and (not opts-idx)
+                            (= n (if (and prev? (not= 2 n)) 3 2)))
+        others (if opts-idx
+                 (drop (inc opts-idx) args)
+                 (cond-> (rest args) trailing-opts? butlast))]
+    (concat (when (and opts-idx (seq others) (api/vector-node? (first others)))
+              [(first others)])
+            (filter options-node? others))))
+
+(defn- reg! [node type message]
+  (api/reg-finding! (assoc (meta node) :type type :message message)))
+
+(defn check-args [{:keys [node]}]
+  (let [args (rest (:children node))]
+    (when (seq args)
+      (when-let [legacy (legacy-node args)]
+        (reg! legacy :babashka.process/legacy-syntax
+              "Legacy syntax: pass options first and the command as separate strings."))
+      (doseq [misplaced (misplaced-nodes args)]
+        (reg! misplaced :babashka.process/misplaced-argument
+              (if (api/map-node? misplaced)
+                "Options map is passed to the command as a string. Pass options first."
+                "Command vector is converted to a string. Pass the command as separate strings."))))
+    nil))
