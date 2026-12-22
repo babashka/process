@@ -367,6 +367,30 @@
     (io/copy in out :encoding encoding)
     (post-fn out)))
 
+(defn- add-shutdown-hook
+  "Registers hook as a JVM shutdown hook.
+  Returns true if hook is registered, or false if the JVM is shutting down."
+  [^Thread hook]
+  (try
+    (.addShutdownHook (Runtime/getRuntime) hook)
+    true
+    (catch IllegalStateException _ false)))
+
+(defn- run-on-shutdown
+  "Calls f once, when proc ends or when the JVM shuts down."
+  [^java.lang.Process proc f]
+  (let [hook (Thread. ^Runnable f)
+        registered? (add-shutdown-hook hook)]
+    (-> (.onExit proc)
+        (.thenRun (fn []
+                    ;; To avoid a memory leak remove the hook when the process ends:
+                    (when registered?
+                      (-> (Runtime/getRuntime)
+                          (.removeShutdownHook hook)))
+                    ;; But run the shutdown hook to ensure that cleanup
+                    ;; tasks are executed:
+                    (.start hook))))))
+
 (defn process*
   "Same as with `process` but called with parsed arguments (the result from `parse-args`)"
   [{:keys [prev cmd opts]}]
@@ -431,17 +455,7 @@
                          prev
                          cmd)]
       (when shutdown
-        (let [hook (Thread. (fn [] (shutdown res)))]
-          (-> (Runtime/getRuntime)
-              (.addShutdownHook hook))
-          (-> (.onExit proc)
-              (.thenRun (fn []
-                          ;; To avoid a memory leak remove the hook when the process ends:
-                          (-> (Runtime/getRuntime)
-                              (.removeShutdownHook hook))
-                          ;; But run the shutdown hook to ensure that cleanup
-                          ;; tasks are executed:
-                          (.start hook))))))
+        (run-on-shutdown proc (fn [] (shutdown res))))
       (when exit-fn
         (-> (.onExit proc)
             (.thenRun (fn []
@@ -501,6 +515,8 @@
       map. Typically used with `destroy` or `destroy-tree` to ensure long
       running processes are cleaned up on shutdown. The shutdown hook is
       executed as soon as the child process ends.
+      Inside a JVM shutdown hook, deref the process to ensure that it ends
+      before the JVM exits.
    - `:exit-fn`: a function which is executed upon exit. Receives process map as argument."
   {:arglists '([opts? & args])}
   [& args]
@@ -533,10 +549,7 @@
                          new-proc (proc->Process proc cmd prev)
                          new-procs (conj procs new-proc)]
                      (when shutdown
-                       (-> (Runtime/getRuntime)
-                           (.addShutdownHook (Thread.
-                                              (fn []
-                                                (shutdown new-proc))))))
+                       (run-on-shutdown proc (fn [] (shutdown new-proc))))
                      {:prev new-proc :procs new-procs}))
                  {:prev nil :procs []}
                  pbs+opts+procs)

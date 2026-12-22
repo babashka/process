@@ -3,6 +3,11 @@
 [Babashka process](https://github.com/babashka/process)
 Clojure library for shelling out / spawning sub-processes
 
+## Unreleased
+
+- Fix `Shutdown in progress` exception when calling `shell`, or `process` and `pipeline` with `:shutdown`, in a JVM shutdown hook
+- Call the `:shutdown` function of a `pipeline` process when the process ends
+
 ## 0.6.27 (2026-12-17)
 
 - [#197](https://github.com/babashka/process/issues/197): the `deref` timeout now also applies to captured `:out` and `:err`
