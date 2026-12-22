@@ -587,20 +587,22 @@
                  '(require '[babashka.process :as p] :reload)
                  '(require '[clojure.string :as str])
                  '(let [[bb wd] *command-line-args*
-                        opts {:shutdown p/destroy-tree}
                         run (fn []
                               (p/shell bb wd ":out" "1")
                               (let [ended (promise)]
                                 @(p/process {:shutdown (fn [_] (deliver ended ":shutdown called"))}
                                             bb wd ":out" "2")
                                 (println (deref ended 10000 ":shutdown not called")))
-                              (-> (p/pipeline (p/pb [bb wd ":out" "foo"] opts)
-                                              (p/pb [bb wd ":upper"] opts))
-                                  last :out slurp str/trim println)
+                              (let [ended (promise)
+                                    opts {:shutdown (fn [_] (deliver ended "pipeline :shutdown called"))}]
+                                (-> (p/pipeline (p/pb [bb wd ":out" "foo"] opts)
+                                                (p/pb [bb wd ":upper"] opts))
+                                    last :out slurp str/trim println)
+                                (println (deref ended 10000 "pipeline :shutdown not called")))
                               (println "Done."))]
                     (.addShutdownHook (Runtime/getRuntime) (Thread. run))
                     (System/exit 0))))
-          (is (= ["1" ":shutdown called" "FOO" "Done."]
+          (is (= ["1" ":shutdown called" "FOO" "pipeline :shutdown called" "Done."]
                  (str/split-lines
                   (:out (sh (into #?(:bb [bb "-cp" "src"]
                                      :clj [(str (fs/path (System/getProperty "java.home") "bin" "java"))
@@ -610,6 +612,13 @@
 
 (deftest pipeline-test
   (when-let [bb (u/find-bb)]
+    (testing "pipeline calls :shutdown with each process when it ends"
+      (let [ended [(promise) (promise)]
+            opts (fn [p] {:shutdown (fn [proc] (deliver p (:cmd proc)))})
+            procs (pipeline (pb [bb u/wd ":out" "foo"] (opts (first ended)))
+                            (pb [bb u/wd ":upper"] (opts (second ended))))]
+        (is (= (map :cmd procs)
+               (map #(deref % 10000 :timeout) ended)))))
     (testing "pipeline returns processes nested with ->"
       (let [resolved-bb (resolve-exe bb)]
         (is (= [[resolved-bb u/wd ":out" "foo"]
