@@ -5,7 +5,7 @@ Clojure library for shelling out / spawning sub-processes
 
 ## Unreleased
 
-- Fix `Shutdown in progress` exception when calling `shell` in a JVM shutdown hook
+- Fix `Shutdown in progress` exception when calling `shell`, or `process` and `pipeline` with `:shutdown`, in a JVM shutdown hook
 
 ## 0.6.27 (2026-12-17)
 

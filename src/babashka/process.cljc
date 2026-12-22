@@ -510,6 +510,8 @@
       map. Typically used with `destroy` or `destroy-tree` to ensure long
       running processes are cleaned up on shutdown. The shutdown hook is
       executed as soon as the child process ends.
+      Inside a JVM shutdown hook, deref the process to ensure that it ends
+      before the JVM exits.
    - `:exit-fn`: a function which is executed upon exit. Receives process map as argument."
   {:arglists '([opts? & args])}
   [& args]

@@ -579,7 +579,7 @@
 
 (deftest shutdown-in-progress-test
   (when-let [bb (u/find-bb)]
-    (testing "shell and pipeline run inside a JVM shutdown hook"
+    (testing "shell, process and pipeline run inside a JVM shutdown hook"
       (fs/with-temp-dir [dir {}]
         (let [script (str (fs/file dir "script.clj"))]
           (spit script
@@ -590,15 +590,23 @@
                         opts {:shutdown p/destroy-tree}
                         run (fn []
                               (p/shell bb wd ":out" "1")
+                              (let [ended (promise)]
+                                @(p/process {:shutdown (fn [_] (deliver ended ":shutdown called"))}
+                                            bb wd ":out" "2")
+                                (println (deref ended 10000 ":shutdown not called")))
                               (-> (p/pipeline (p/pb [bb wd ":out" "foo"] opts)
                                               (p/pb [bb wd ":upper"] opts))
                                   last :out slurp str/trim println)
                               (println "Done."))]
                     (.addShutdownHook (Runtime/getRuntime) (Thread. run))
                     (System/exit 0))))
-          (is (= ["1" "FOO" "Done."]
+          (is (= ["1" ":shutdown called" "FOO" "Done."]
                  (str/split-lines
-                  (:out (sh [bb "-cp" "src" script bb u/wd]))))))))))
+                  (:out (sh (into #?(:bb [bb "-cp" "src"]
+                                     :clj [(str (fs/path (System/getProperty "java.home") "bin" "java"))
+                                           "-cp" (System/getProperty "java.class.path")
+                                           "clojure.main"])
+                                  [script bb u/wd])))))))))))
 
 (deftest pipeline-test
   (when-let [bb (u/find-bb)]
