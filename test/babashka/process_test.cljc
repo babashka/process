@@ -577,6 +577,29 @@
         (is (= null-input-stream-class (class (:out x))))
         (is (not= null-input-stream-class (class (:err x))))))))
 
+(deftest shutdown-in-progress-test
+  (when-let [bb (u/find-bb)]
+    (testing "shell and pipeline run inside a JVM shutdown hook"
+      (fs/with-temp-dir [dir {}]
+        (let [script (str (fs/file dir "script.clj"))]
+          (spit script
+                (pr-str
+                 '(require '[babashka.process :as p] :reload)
+                 '(require '[clojure.string :as str])
+                 '(let [[bb wd] *command-line-args*
+                        opts {:shutdown p/destroy-tree}
+                        run (fn []
+                              (p/shell bb wd ":out" "1")
+                              (-> (p/pipeline (p/pb [bb wd ":out" "foo"] opts)
+                                              (p/pb [bb wd ":upper"] opts))
+                                  last :out slurp str/trim println)
+                              (println "Done."))]
+                    (.addShutdownHook (Runtime/getRuntime) (Thread. run))
+                    (System/exit 0))))
+          (is (= ["1" "FOO" "Done."]
+                 (str/split-lines
+                  (:out (sh [bb "-cp" "src" script bb u/wd]))))))))))
+
 (deftest pipeline-test
   (when-let [bb (u/find-bb)]
     (testing "pipeline returns processes nested with ->"

@@ -367,6 +367,15 @@
     (io/copy in out :encoding encoding)
     (post-fn out)))
 
+(defn- add-shutdown-hook
+  "Registers hook as a JVM shutdown hook.
+  Returns true if hook is registered, or false if the JVM is shutting down."
+  [^Thread hook]
+  (try
+    (.addShutdownHook (Runtime/getRuntime) hook)
+    true
+    (catch IllegalStateException _ false)))
+
 (defn process*
   "Same as with `process` but called with parsed arguments (the result from `parse-args`)"
   [{:keys [prev cmd opts]}]
@@ -431,14 +440,14 @@
                          prev
                          cmd)]
       (when shutdown
-        (let [hook (Thread. (fn [] (shutdown res)))]
-          (-> (Runtime/getRuntime)
-              (.addShutdownHook hook))
+        (let [hook (Thread. (fn [] (shutdown res)))
+              registered? (add-shutdown-hook hook)]
           (-> (.onExit proc)
               (.thenRun (fn []
                           ;; To avoid a memory leak remove the hook when the process ends:
-                          (-> (Runtime/getRuntime)
-                              (.removeShutdownHook hook))
+                          (when registered?
+                            (-> (Runtime/getRuntime)
+                                (.removeShutdownHook hook)))
                           ;; But run the shutdown hook to ensure that cleanup
                           ;; tasks are executed:
                           (.start hook))))))
@@ -533,10 +542,7 @@
                          new-proc (proc->Process proc cmd prev)
                          new-procs (conj procs new-proc)]
                      (when shutdown
-                       (-> (Runtime/getRuntime)
-                           (.addShutdownHook (Thread.
-                                              (fn []
-                                                (shutdown new-proc))))))
+                       (add-shutdown-hook (Thread. (fn [] (shutdown new-proc)))))
                      {:prev new-proc :procs new-procs}))
                  {:prev nil :procs []}
                  pbs+opts+procs)
